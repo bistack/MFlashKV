@@ -87,6 +87,24 @@ __device__ inline void ring(DeviceLink* q, const Lanes& L) {
         submit_wqes(q, q->state.nic.sq_reclaim_index + q->state.nic.sq_pending_blocks);
     sync(L);
 }
+// Pre-Hopper GPUs cannot flush GPUDirect RDMA writes to the owner, so a CQE may
+// arrive before the read data is visible to the kernel. A Dump WQE posted after
+// the reads makes the NIC order them: its CQE implies the data is present (DOCA
+// GPUNetIO MCST). The dump address is GPU memory so that the NIC read orders the
+// writes which landed there. One WQEBB, always signaled: it retires the chain.
+__device__ inline void enqueue_mcst_dump(DeviceLink* q, const Lanes& L) {
+    if (L.rank == 0) {
+        auto* n = &q->remote.connection->nic;
+        const uint64_t pi = q->state.nic.sq_reclaim_index + q->state.nic.sq_pending_blocks;
+        doca_gpu_dev_verbs_wqe_prepare_dump(n, doca_gpu_dev_verbs_get_wqe_ptr(n, pi), uint16_t(pi),
+                                            static_cast<doca_gpu_dev_verbs_wqe_ctrl_flags>(
+                                                DOCA_GPUNETIO_MLX5_WQE_CTRL_CQ_UPDATE),
+                                            (uint64_t)&q->remote.connection->ordering_scratch,
+                                            q->remote.connection->lkey, 1);
+        ++q->state.nic.sq_pending_blocks;
+        ++q->statistics.rdma_ops;
+    }
+}
 // One WQE covers consecutive remote slots. Each local SGE carries its own address and key.
 __device__ inline uint32_t prepare_sgl(const Lanes& L, DeviceLink* q, uint64_t pi, const IoRequest* reqs,
                                        uint32_t first, uint32_t n, bool signal, bool write,
