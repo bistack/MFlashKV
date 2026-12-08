@@ -284,7 +284,7 @@ static void configure_nic(LinkResources* r, RdmaQueue& backend, uint32_t path_mt
     verbs_checked(doca_verbs_qp_attr_set_ah_attr(a, ah.value));
     verbs_checked(doca_verbs_qp_attr_set_next_state(a, DOCA_VERBS_QP_STATE_RTR));
     // DOCA encodes the five path MTUs as log2(bytes / 256).
-    verbs_checked(doca_verbs_qp_attr_set_path_mtu(a, static_cast<doca_mtu_size>(__builtin_ctz(path_mtu) - 8)));
+    verbs_checked(doca_verbs_qp_attr_set_path_mtu(a, static_cast<doca_mtu_size>(__builtin_ctz(path_mtu) - 7)));
     verbs_checked(doca_verbs_qp_attr_set_dest_qp_num(a, r->peer.qpn));
     verbs_checked(doca_verbs_qp_attr_set_rq_psn(a, 0));
     verbs_checked(doca_verbs_qp_attr_set_max_dest_rd_atomic(a, c->options.rd_atomic));
