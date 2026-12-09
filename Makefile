@@ -3,7 +3,7 @@
 
 help:
 	@echo "make cuda                      Build the CUDA library and read/write examples"
-	@echo "make cuda-tests                Build the CUDA scatter read test"
+	@echo "make cuda-tests                Build the CUDA scatter read and write tests"
 	@echo "make ascend                    Build the Ascend library and read/write examples"
 	@echo "make target TRANSPORT=verbs    Build the SSD target for CUDA"
 	@echo "make target TRANSPORT=urma     Build the SSD target for Ascend"

@@ -141,3 +141,15 @@ build/cuda/sm_90/d256/sgl_read "$RUN_DIRECTORY" "$GPU" "$HCA" "$GID_INDEX" "$BLO
 `$BLOCKS_FILE` lists one zero-based block number per line. `SHARED` covers every page with one registration; `PERPAGE` registers each page on its own, so the scatter segments carry distinct keys. `FUSED` and `PIPELINED` select `cuda::ReadPolicy`.
 
 The test writes the pages in request order to `$RUN_DIRECTORY/sgl_pages.bin` and prints a summary of the request results, the link statistics and the WQEs left in the NIC send queue, where a scatter read shows `ds = 2 + pages`; it ends with the page count of every scatter read. Compare every page with the same block read from the SSD by other means.
+
+### CUDA scatter write test
+
+`make cuda-tests` also builds `sgl_write`. **It writes to the SSD.** Like the `write` example it bypasses the filesystem, so name only blocks that may be overwritten. It submits one batch of up to `DEPTH - 1` writes to distinct blocks, one page per request, and every page holds a pattern of its own that follows from `SEED`, the request index and the block number.
+
+```sh
+build/cuda/sm_90/d256/sgl_write "$RUN_DIRECTORY" "$GPU" "$HCA" "$GID_INDEX" "$BLOCKS_FILE" SHARED 1
+```
+
+`$BLOCKS_FILE` must not repeat a block: write block uniqueness is a caller invariant of the library. `SHARED` and `PERPAGE` select the registration as for `sgl_read`. With `SHARED` the pages are contiguous and the library posts one RDMA write for the whole batch; with `PERPAGE` it posts one multi-segment write per 16 pages.
+
+The test saves the pages the SSD must end up holding, in request order, to `$RUN_DIRECTORY/sgl_pattern.bin`. Run `sgl_read` on the same `$BLOCKS_FILE` and compare its `sgl_pages.bin` with `sgl_pattern.bin`. It prints a summary of the results and the payload WQEs left in the NIC send queue.

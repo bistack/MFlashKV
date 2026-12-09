@@ -29,8 +29,8 @@ HOST_LIBS := $(DOCA_LDFLAGS) -ldoca_verbs -ldoca_common -libverbs -lmlx5 -lcuda
 OBJECTS := $(addprefix $(BUILD)/,host.o batch_kernels.o)
 
 EXAMPLES := $(addprefix $(BUILD)/,read write)
-# The scatter read test includes the library's device headers.
-TESTS := $(addprefix $(BUILD)/,sgl_read)
+# The scatter tests share the SQ dump, which includes the library's device headers.
+TESTS := $(addprefix $(BUILD)/,sgl_read sgl_write)
 
 .PHONY: all tests
 all: $(BUILD)/libmflashkv_cuda.a $(EXAMPLES)
@@ -54,7 +54,7 @@ $(BUILD)/libmflashkv_cuda.a: $(OBJECTS)
 
 $(EXAMPLES): $(BUILD)/%: $(BUILD)/%.o $(BUILD)/libmflashkv_cuda.a
 	$(CXX) $(LDFLAGS) $(CUDA_LDFLAGS) $^ $(HOST_LIBS) $(CUDA_LIBS) $(LDLIBS) -o $@
-$(BUILD)/sgl_read: $(BUILD)/sgl_read.o $(BUILD)/sgl_sq_dump.o $(BUILD)/libmflashkv_cuda.a
+$(BUILD)/sgl_read $(BUILD)/sgl_write: $(BUILD)/%: $(BUILD)/%.o $(BUILD)/sgl_sq_dump.o $(BUILD)/libmflashkv_cuda.a
 	$(CXX) $(LDFLAGS) $(CUDA_LDFLAGS) $^ $(HOST_LIBS) $(CUDA_LIBS) $(LDLIBS) -o $@
 
 -include $(wildcard $(BUILD)/*.d)
