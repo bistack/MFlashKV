@@ -1,8 +1,9 @@
 .DEFAULT_GOAL := help
-.PHONY: help cuda ascend ascend950 all examples target target-hbm clean
+.PHONY: help cuda cuda-tests ascend ascend950 all examples target target-hbm clean
 
 help:
 	@echo "make cuda                      Build the CUDA library and read/write examples"
+	@echo "make cuda-tests                Build the CUDA scatter read test"
 	@echo "make ascend                    Build the Ascend library and read/write examples"
 	@echo "make target TRANSPORT=verbs    Build the SSD target for CUDA"
 	@echo "make target TRANSPORT=urma     Build the SSD target for Ascend"
@@ -10,6 +11,9 @@ help:
 
 cuda ascend:
 	$(MAKE) -C src/$@ $(if $(BUILD),BUILD="$(abspath $(BUILD))")
+
+cuda-tests:
+	$(MAKE) -C src/cuda tests $(if $(BUILD),BUILD="$(abspath $(BUILD))")
 
 ascend950: ascend
 

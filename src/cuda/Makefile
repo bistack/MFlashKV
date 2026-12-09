@@ -29,9 +29,12 @@ HOST_LIBS := $(DOCA_LDFLAGS) -ldoca_verbs -ldoca_common -libverbs -lmlx5 -lcuda
 OBJECTS := $(addprefix $(BUILD)/,host.o batch_kernels.o)
 
 EXAMPLES := $(addprefix $(BUILD)/,read write)
+# The scatter read test includes the library's device headers.
+TESTS := $(addprefix $(BUILD)/,sgl_read)
 
-.PHONY: all
+.PHONY: all tests
 all: $(BUILD)/libmflashkv_cuda.a $(EXAMPLES)
+tests: $(BUILD)/libmflashkv_cuda.a $(TESTS)
 $(BUILD):
 	mkdir -p $@
 
@@ -41,11 +44,17 @@ $(BUILD)/%.o: %.cu Makefile | $(BUILD)
 	$(NVCC) $(CPPFLAGS) $(NVFLAGS) -MMD -MP -c $< -o $@
 $(BUILD)/%.o: $(ROOT)/examples/cuda/%.cc Makefile | $(BUILD)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+$(BUILD)/%.o: $(ROOT)/tests/cuda/%.cc Makefile | $(BUILD)
+	$(CXX) $(CPPFLAGS) -I$(ROOT)/examples/cuda -I$(ROOT)/tests/cuda $(CXXFLAGS) -c $< -o $@
+$(BUILD)/%.o: $(ROOT)/tests/cuda/%.cu Makefile | $(BUILD)
+	$(NVCC) $(CPPFLAGS) -I$(ROOT)/src/cuda -I$(ROOT)/tests/cuda $(NVFLAGS) -MMD -MP -c $< -o $@
 $(BUILD)/libmflashkv_cuda.a: $(OBJECTS)
 	$(RM) $@
 	$(AR) rcs $@ $^
 
 $(EXAMPLES): $(BUILD)/%: $(BUILD)/%.o $(BUILD)/libmflashkv_cuda.a
+	$(CXX) $(LDFLAGS) $(CUDA_LDFLAGS) $^ $(HOST_LIBS) $(CUDA_LIBS) $(LDLIBS) -o $@
+$(BUILD)/sgl_read: $(BUILD)/sgl_read.o $(BUILD)/sgl_sq_dump.o $(BUILD)/libmflashkv_cuda.a
 	$(CXX) $(LDFLAGS) $(CUDA_LDFLAGS) $^ $(HOST_LIBS) $(CUDA_LIBS) $(LDLIBS) -o $@
 
 -include $(wildcard $(BUILD)/*.d)

@@ -129,3 +129,15 @@ The [read](examples/ascend/read.cc) and [write](examples/ascend/write.cc) exampl
 ### Restore the SSD
 
 After the initiator exits, run `target/target_ctl stop 0` on the SSD host. Once STOP succeeds, wait for any HBM owner to exit, unload `mflashkv_target`, rebind the native NVMe driver and verify the device identity. If STOP fails, keep the module and its active memory in place, resolve the error and retry.
+
+### CUDA scatter read test
+
+`make cuda-tests` builds `sgl_read` next to the examples, with the same variables as `make cuda`. It submits one batch of up to `DEPTH - 1` reads, each into a page of its own, and is read-only on the SSD. Prepare the target and exchange `target.bin` and `peer.bin` as for the examples.
+
+```sh
+build/cuda/sm_90/d256/sgl_read "$RUN_DIRECTORY" "$GPU" "$HCA" "$GID_INDEX" "$BLOCKS_FILE" SHARED FUSED
+```
+
+`$BLOCKS_FILE` lists one zero-based block number per line. `SHARED` covers every page with one registration; `PERPAGE` registers each page on its own, so the scatter segments carry distinct keys. `FUSED` and `PIPELINED` select `cuda::ReadPolicy`.
+
+The test writes the pages in request order to `$RUN_DIRECTORY/sgl_pages.bin` and prints a summary of the request results, the link statistics and the WQEs left in the NIC send queue, where a scatter read shows `ds = 2 + pages`; it ends with the page count of every scatter read. Compare every page with the same block read from the SSD by other means.
